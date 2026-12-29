@@ -406,7 +406,10 @@ def diagnostic_next(req: DiagnosticNextRequest, request: Request):
             "stop_reason": stop_reason,
             "measured_mastery": round(mastery, 3),
             "bkt_parameters": bkt_params,
-            "message": "Diagnostic complete (confident estimate reached)"
+            "message": (
+                "Diagnostic complete (question limit reached)" if stop_reason == "max_questions"
+                else "Diagnostic complete (confident estimate reached)"
+            )
         }
 
     item = get_next_diagnostic_question(req.skill_id, asked, current_mastery=mastery)
@@ -434,7 +437,7 @@ def diagnostic_answer(req: DiagnosticAnswerRequest, request: Request):
     check_rate_limit(request, category="general")
     is_correct, correct_ans = verify_answer(req.skill_id, req.question_text, req.selected_option)
     current_mastery = store.get_mastery(req.user_id).get(req.skill_id, 0.20)
-    updated_mastery = bkt_update(current_mastery, is_correct, req.skill_id)
+    updated_mastery = bkt_update(current_mastery, is_correct, req.skill_id, learning=False)
     store.set_skill_mastery(req.user_id, req.skill_id, updated_mastery)
     
     return {

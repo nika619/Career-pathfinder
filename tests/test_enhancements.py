@@ -7,7 +7,8 @@ Validates the enhancements added for the final submission:
 3. Semantic embedding retrieval is active with a TF-IDF fallback
 """
 import numpy as np
-from backend.app.diagnostic import should_continue_diagnostic, get_next_diagnostic_question
+import pytest
+from backend.app.diagnostic import bkt_update, should_continue_diagnostic, get_next_diagnostic_question
 from backend.app.gap import weighted_gap, get_role_profile
 from backend.app import retrieval
 
@@ -110,3 +111,15 @@ def test_micro_challenge_endpoint():
     data = res.json()
     assert "60-Second Micro-Challenge" in data["reply"]
     assert "skill_id" in data
+
+
+# --- Diagnostic stops early in both directions ---
+@pytest.mark.parametrize("skill", ["python_basics", "sql", "deep_learning"])
+@pytest.mark.parametrize("correct,reason", [(True, "confident_mastered"), (False, "confident_gap")])
+def test_consistent_answers_end_the_diagnostic_early(skill, correct, reason):
+    mastery, asked = 0.20, 0
+    while should_continue_diagnostic(mastery, asked)[0]:
+        mastery = bkt_update(mastery, correct, skill, learning=False)
+        asked += 1
+    assert should_continue_diagnostic(mastery, asked) == (False, reason)
+    assert 2 <= asked <= 3
