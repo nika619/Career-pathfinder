@@ -132,30 +132,30 @@ def parse_goal_to_role(user_input: str, override_key: Optional[str] = None) -> d
 
     # Heuristic mapping across keywords with specific compound titles prioritized
     matched_role = None
-    if any(k in lowered for k in ["ml engineer", "machine learning engineer", "ai engineer", "deep learning", "neural network", "computer vision", "nlp", "llm", "mlops", "machine learning"]):
+    if _mentions(lowered, ["ml engineer", "machine learning engineer", "ai engineer", "deep learning", "neural network", "computer vision", "nlp", "llm", "mlops", "machine learning"]):
         matched_role = "ML Engineer"
-    elif any(k in lowered for k in ["data scientist", "data science", "predictive model", "predictive ml"]):
+    elif _mentions(lowered, ["data scientist", "data science", "predictive model", "predictive ml"]):
         matched_role = "Data Scientist"
-    elif any(k in lowered for k in ["full stack", "fullstack", "mern", "web dev", "frontend and backend", "react and node"]):
+    elif _mentions(lowered, ["full stack", "fullstack", "mern", "web dev", "frontend and backend", "react and node"]):
         matched_role = "Full Stack Developer"
-    elif any(k in lowered for k in ["ux designer", "ui/ux", "product design", "figma", "user experience", "user research", "wirefram", "interaction design", "ux design"]):
+    elif _mentions(lowered, ["ux designer", "ui/ux", "product design", "figma", "user experience", "user research", "wireframe", "wireframing", "interaction design", "ux design"]):
         matched_role = "UX Designer"
-    elif any(k in lowered for k in ["data analyst", "business intelligence", "tableau", "power bi", "bi dashboard", "analytics analyst"]):
+    elif _mentions(lowered, ["data analyst", "business intelligence", "tableau", "power bi", "bi dashboard", "analytics analyst"]):
         matched_role = "Data Analyst"
-    elif any(k in lowered for k in ["software developer", "software engineer", "swe", "backend developer", "microservices"]):
+    elif _mentions(lowered, ["software developer", "software engineer", "swe", "backend developer", "microservices"]):
         matched_role = "Software Developer"
     # Broader domain keyword fallbacks
-    elif "ml " in lowered or " ai " in lowered or "machine learning" in lowered:
+    elif _mentions(lowered, ["ml", "ai", "machine learning"]):
         matched_role = "ML Engineer"
-    elif "analyst" in lowered or "analytics" in lowered or "tableau" in lowered or "excel" in lowered:
+    elif _mentions(lowered, ["analyst", "analytics", "tableau", "excel"]):
         matched_role = "Data Analyst"
-    elif "ux" in lowered or "ui" in lowered or "design" in lowered:
+    elif _mentions(lowered, ["ux", "ui", "design"]):
         matched_role = "UX Designer"
-    elif "full stack" in lowered or "web" in lowered:
+    elif _mentions(lowered, ["full stack", "web"]):
         matched_role = "Full Stack Developer"
-    elif "python" in lowered or "statistics" in lowered or "data" in lowered:
+    elif _mentions(lowered, ["python", "statistics", "data"]):
         matched_role = "Data Scientist"
-    elif "software" in lowered or "developer" in lowered or "code" in lowered or "programming" in lowered:
+    elif _mentions(lowered, ["software", "developer", "code", "coding", "coder", "programmer", "programming"]):
         matched_role = "Software Developer"
 
     if matched_role:
@@ -250,7 +250,7 @@ def answer_learner_query(question: str, context: dict[str, Any], persona: str = 
         readiness_pct = round(mastery_summary(role, mastery)["overall_readiness"] * 100)
 
     # 1. Greetings & Chit-chat ("how are you", "hi", "hello", "good morning", etc.)
-    if any(k in q for k in ["how are you", "how are u", "how r u", "how do you do", "how is it going", "how's it going", "how are things", "whats up", "what's up"]):
+    if _mentions(q, ["how are you", "how are u", "how r u", "how do you do", "how is it going", "how's it going", "how are things", "whats up", "what's up"]):
         return (
             f"😊 **I'm doing great, thank you for asking!**\n\n"
             f"I'm here and ready to help you with anything — whether you want to explore concepts, discuss your journey toward becoming a **{role}**, practice interview questions, or learn something new. How can I help you today?"
@@ -269,7 +269,7 @@ def answer_learner_query(question: str, context: dict[str, Any], persona: str = 
         )
 
     # 2. Jokes & Humor
-    if any(k in q for k in ["joke", "funny", "laugh", "humor", "make me smile"]):
+    if _mentions(q, ["joke", "funny", "laugh", "humor", "make me smile"]):
         jokes = [
             "Why do programmers prefer dark mode? Because light attracts bugs! 🐛",
             "There are 10 types of people in the world: those who understand binary, and those who don't! 😄",
@@ -282,7 +282,7 @@ def answer_learner_query(question: str, context: dict[str, Any], persona: str = 
         return f"😄 **Here's a joke for you:**\n\n{chosen_joke}\n\n*What topic or skill would you like to dive into next?*"
 
     # 3. Identity / Capabilities
-    if any(k in q for k in ["who are you", "what are you", "what can you do", "what is this", "tell me about yourself", "your name"]):
+    if _mentions(q, ["who are you", "what are you", "what can you do", "what is this", "tell me about yourself", "your name"]):
         return (
             f"🤖 **I am Career PathFinder AI:**\n\n"
             f"I am an explainable AI learning companion built with a dual-engine architecture:\n"
@@ -292,7 +292,7 @@ def answer_learner_query(question: str, context: dict[str, Any], persona: str = 
         )
 
     # 4. Gratitude & Pleasantries
-    if any(k in q for k in ["thank", "thanks", "appreciate", "awesome", "great", "cool", "nice", "perfect", "good job", "bye", "goodbye"]):
+    if "?" not in q and len(q.split()) <= 6 and _mentions(q, ["thank", "thanks", "appreciate", "awesome", "great", "cool", "nice", "perfect", "good job", "bye", "goodbye"]):
         return (
             f"🙌 **You're very welcome!** Keep up the momentum. "
             f"Whenever you're ready, you can continue working on your active milestones or ask me any question. Happy learning!"
@@ -325,7 +325,7 @@ def answer_learner_query(question: str, context: dict[str, Any], persona: str = 
         )
 
     # 6. Architecture Diagram Requests
-    if any(k in q for k in ["diagram", "mermaid", "architecture", "flowchart", "visualize", "draw", "system design"]):
+    if _mentions(q, ["diagram", "mermaid", "architecture", "flowchart", "visualize", "draw", "system design"]):
         first_skills = [p.get("skill") for p in plan_summary[:4] if p.get("skill")]
         s1 = first_skills[0] if len(first_skills) > 0 else "Foundations"
         s2 = first_skills[1] if len(first_skills) > 1 else "Core_Libraries"
@@ -351,42 +351,42 @@ def answer_learner_query(question: str, context: dict[str, Any], persona: str = 
         )
 
     # 7. Specific General Tech & Science Concept Questions
-    if "python" in q:
+    if _mentions(q, ["python"]):
         return (
             f"🐍 **Python Core Overview:**\n\n"
             f"Python is a high-level, dynamically typed language prized for its readability and massive ecosystem:\n"
             f"- **Key Strengths:** Clean syntax, extensive standard library, and dominance in Data Science, AI/ML, and backend web APIs (FastAPI/Django).\n"
             f"- **Best Practices:** Use type hints, list comprehensions, virtual environments, and automated testing with `pytest`."
         )
-    elif "sql" in q or "database" in q:
+    elif _mentions(q, ["sql", "mysql", "postgres", "database"]):
         return (
             f"💾 **SQL & Relational Databases:**\n\n"
             f"SQL (Structured Query Language) is the standard for managing relational data:\n"
             f"- **Core Concepts:** DDL (schema definition), DML (`SELECT`, `INSERT`, `UPDATE`), and JOINs (`INNER`, `LEFT`, `CROSS`).\n"
             f"- **Advanced Topics:** Window functions (`ROW_NUMBER`, `RANK`), Common Table Expressions (`WITH`), and B-tree indexing for sub-millisecond query execution."
         )
-    elif "api" in q or "rest" in q:
+    elif _mentions(q, ["api", "rest api", "restful"]):
         return (
             f"🌐 **RESTful APIs & Web Services:**\n\n"
             f"An API (Application Programming Interface) allows systems to communicate over HTTP:\n"
             f"- **HTTP Methods:** `GET` (retrieve), `POST` (create), `PUT`/`PATCH` (update), `DELETE` (remove).\n"
             f"- **Status Codes:** `200 OK`, `201 Created`, `400 Bad Request`, `401 Unauthorized`, `429 Rate Limited`, `500 Server Error`."
         )
-    elif "git" in q or "github" in q:
+    elif _mentions(q, ["git", "github"]):
         return (
             f"📦 **Git Version Control:**\n\n"
             f"Git is a distributed version control system tracking changes across codebases:\n"
             f"- **Core Workflow:** `git add .` → `git commit -m 'feat: ...'` → `git push origin main`.\n"
             f"- **Best Practices:** Atomic commits, descriptive commit messages, and branch-based feature PRs."
         )
-    elif "docker" in q or "container" in q:
+    elif _mentions(q, ["docker", "container"]):
         return (
             f"🐳 **Docker & Containerization:**\n\n"
             f"Docker packages applications with all their dependencies into standardized, isolated containers:\n"
             f"- **Key Components:** `Dockerfile` (blueprint), Image (immutable template), Container (running instance).\n"
             f"- **Benefits:** Eliminates 'it works on my machine' issues and enables reproducible deployments."
         )
-    elif "machine learning" in q or "ml" in q or "ai" in q:
+    elif _mentions(q, ["machine learning", "ml", "ai"]):
         return (
             f"🤖 **Machine Learning & AI:**\n\n"
             f"Machine Learning enables systems to learn patterns from data without explicit procedural programming:\n"
@@ -394,7 +394,7 @@ def answer_learner_query(question: str, context: dict[str, Any], persona: str = 
             f"- **Unsupervised Learning:** Clustering and dimensionality reduction (e.g. PCA, K-Means).\n"
             f"- **Deep Learning:** Multi-layer neural networks for vision, NLP, and generative transformers."
         )
-    elif "big o" in q or "complexity" in q or "algorithm" in q:
+    elif _mentions(q, ["big o", "big-o", "complexity", "algorithm"]):
         return (
             f"⚡ **Algorithm Complexity (Big-O):**\n\n"
             f"Big-O notation describes the upper bound of execution time or memory space as input size $N$ grows:\n"
@@ -405,13 +405,12 @@ def answer_learner_query(question: str, context: dict[str, Any], persona: str = 
             f"- **$O(N^2)$:** Quadratic time (nested loops)"
         )
 
-    # 8. Friendly General Response
+    # 8. Nothing built in matches: say so instead of guessing
     return (
-        f"💡 **AI Assistant & Coach for {role}:**\n\n"
-        f"Regarding *\"{question}\"*:\n\n"
-        f"I'm here to support your learning journey toward **{role}** (current measured readiness: **{readiness_pct}%**). "
-        f"You can ask me to explain any computer science concept, get feedback on project architectures, or explore upcoming milestones in your prerequisite graph.\n\n"
-        f"What would you like to dive into next?"
+        f"💡 **I can't answer that one offline.**\n\n"
+        f"Live AI answers aren't available right now, so I only have built-in notes. Your roadmap, quiz and re-planning don't need them. "
+        f"You're working toward **{role}** (measured readiness: **{readiness_pct}%**).\n\n"
+        f"Try asking about Python, SQL, APIs, Git, Docker, machine learning or Big-O, ask for an architecture diagram, or add a Gemini API key for open questions."
     )
 
 

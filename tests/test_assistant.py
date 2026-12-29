@@ -56,3 +56,42 @@ def test_goal_accepts_fenced_json_and_rejects_unknown_roles(gemini):
     assert assistant.parse_goal_to_role("I like drawing screens")["role"] == "UX Designer"
     gemini.reply = '{"role": "Astronaut"}'
     assert assistant.parse_goal_to_role("I want to be a data analyst")["role"] == "Data Analyst"
+
+
+# --- Fallback matching: whole words, not substrings ---
+@pytest.fixture
+def offline(monkeypatch):
+    monkeypatch.setattr(assistant, "_owner_api_key", "")
+
+
+@pytest.mark.parametrize("question", [
+    "What is the capital of France?",      # "api" in "capital"
+    "Who won the match, is it digital?",   # "git" in "digital"
+    "Can you explain gravity?",            # "ai" in "explain"
+    "What is the greatest ocean?",         # "great" is not thanks
+])
+def test_offline_chat_admits_it_cannot_answer(offline, question):
+    assert "can't answer that one offline" in assistant.answer_learner_query(question, {})
+
+
+@pytest.mark.parametrize("question,heading", [
+    ("What is a REST API?", "RESTful APIs"),
+    ("how do APIs work", "RESTful APIs"),
+    ("explain git", "Git Version Control"),
+    ("What is AI?", "Machine Learning"),
+    ("thanks a lot", "very welcome"),
+])
+def test_offline_chat_still_answers_built_in_topics(offline, question, heading):
+    assert heading in assistant.answer_learner_query(question, {})
+
+
+@pytest.mark.parametrize("goal,role", [
+    ("I want to build things people use", None),               # "ui" in "build"
+    ("I want to answer phones", None),                         # "swe" in "answer"
+    ("I would like to do web development", "Full Stack Developer"),
+    ("I want to work in AI", "ML Engineer"),
+    ("UI work sounds fun", "UX Designer"),
+    ("wireframes and prototypes", "UX Designer"),
+])
+def test_goal_keywords_match_whole_words(offline, goal, role):
+    assert assistant.parse_goal_to_role(goal)["role"] == role
