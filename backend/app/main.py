@@ -57,7 +57,13 @@ app = FastAPI(
 # ----------------- Rate Limiting System -----------------
 
 class InMemoryRateLimiter:
-    """Sliding-window token bucket rate limiter to prevent DoS and LLM quota exhaustion."""
+    """Sliding-window rate limiter: one limit per client, plus one per category for everybody.
+
+    X-Forwarded-For can be forged, so a caller can look like many clients. The shared limit
+    still holds then, which is what protects the Gemini quota.
+    """
+    SHARED_LIMIT_FACTOR = 10
+
     def __init__(self):
         self.requests: dict[str, list[float]] = defaultdict(list)
         self.max_requests_per_minute = {
@@ -74,28 +80,32 @@ class InMemoryRateLimiter:
         now = time.time()
         window = 60.0
         limit = self.max_requests_per_minute.get(category, 120)
-        
-        # Prune older than 1 minute
-        self.requests[client_id] = [t for t in self.requests[client_id] if now - t < window]
-        
-        if len(self.requests[client_id]) >= limit:
-            retry_after = int(window - (now - self.requests[client_id][0])) + 1
-            return False, max(1, retry_after)
-            
-        self.requests[client_id].append(now)
+        buckets = ((client_id, limit), (f"*:{category}", limit * self.SHARED_LIMIT_FACTOR))
+
+        for bucket, bucket_limit in buckets:
+            # Prune older than 1 minute
+            self.requests[bucket] = [t for t in self.requests[bucket] if now - t < window]
+            if len(self.requests[bucket]) >= bucket_limit:
+                return False, max(1, int(window - (now - self.requests[bucket][0])) + 1)
+
+        for bucket, _ in buckets:
+            self.requests[bucket].append(now)
         return True, 0
 
 rate_limiter = InMemoryRateLimiter()
 
 
 def check_rate_limit(request: Request, category: str = "general"):
-    client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else "127.0.0.1").split(",")[0].strip()
+    peer = request.client.host if request.client else "127.0.0.1"
+    forwarded = request.headers.get("X-Forwarded-For")
     is_test_override = request.headers.get("X-Test-Rate-Limit") == "1" or os.getenv("ENABLE_LOCALHOST_RATE_LIMIT", "0") == "1"
 
-    # Allow localhost / automated tests unless explicitly testing rate limits
-    if client_ip in ("127.0.0.1", "localhost", "testclient") and not is_test_override:
+    # Local development and automated tests connect directly. Judge that by the real connection,
+    # never by a header the caller controls.
+    if not forwarded and peer in ("127.0.0.1", "localhost", "testclient") and not is_test_override:
         return
 
+    client_ip = forwarded.split(",")[0].strip() if forwarded else peer
     allowed, retry_after = rate_limiter.is_allowed(f"{client_ip}:{category}", category)
     if not allowed:
         raise HTTPException(

@@ -130,3 +130,27 @@ def test_judge_api_key_header_override():
     assert "reply" in resp.json()
     assert resp.json().get("session_context_utilized") is True
 
+
+
+def _goal_statuses(headers_for, n):
+    return [
+        client.post("/api/goal", json={"user_id": "limit_test", "goal_text": "data scientist"}, headers=headers_for(i)).status_code
+        for i in range(n)
+    ]
+
+
+def test_forged_localhost_header_does_not_skip_the_rate_limit():
+    rate_limiter.requests.clear()
+    try:
+        assert 429 in _goal_statuses(lambda i: {"X-Forwarded-For": "127.0.0.1, 8.8.4.4"}, 35)
+    finally:
+        rate_limiter.requests.clear()
+
+
+def test_rotating_forged_addresses_still_hits_the_shared_limit():
+    rate_limiter.requests.clear()
+    try:
+        statuses = _goal_statuses(lambda i: {"X-Forwarded-For": f"10.0.{i // 250}.{i % 250}"}, 305)
+        assert statuses[:300] == [200] * 300 and statuses[300:] == [429] * 5
+    finally:
+        rate_limiter.requests.clear()
