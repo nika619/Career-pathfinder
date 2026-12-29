@@ -279,8 +279,8 @@ class SpeechRequest(BaseSanitizedModel):
 
 class MilestoneEvaluateRequest(BaseSanitizedModel):
     skill_id: str = Field(..., min_length=1, max_length=64)
-    github_url: Optional[str] = Field("https://github.com/learner/capstone-submission", max_length=300)
-    deliverables_notes: Optional[str] = Field("Completed all project requirements, implemented unit tests and modular architecture.", max_length=2000)
+    github_url: Optional[str] = Field("", max_length=300)
+    deliverables_notes: Optional[str] = Field("", max_length=2000)
     completed_checklist: Optional[list[str]] = []
 
     @field_validator("deliverables_notes")
@@ -485,7 +485,7 @@ def evaluate_capstone(req: MilestoneEvaluateRequest, request: Request):
     is_valid_repo = bool(re.match(r"^https?://(github\.com|gitlab\.com|bitbucket\.org)/[\w\-\.]+/\S+", url))
     score_repo = 25 if is_valid_repo else (15 if ("github.com" in url or "gitlab.com" in url) else 5)
     
-    score_checklist = min(25, len(checklist) * 8) if checklist else 20
+    score_checklist = min(25, len(checklist) * 8)
     
     total_score = score_architecture + score_tests + score_repo + score_checklist
     passed = total_score >= 70
@@ -506,13 +506,13 @@ def evaluate_capstone(req: MilestoneEvaluateRequest, request: Request):
         remediation_tips.append("Complete and check off all milestone deliverables.")
         
     feedback_text = (
-        f"Automated evaluation score: {total_score}/100. "
-        f"{'Verified competency mastery awarded for this milestone.' if passed else 'Submission score does not meet the 70% proficiency threshold.'}"
+        f"Self-assessment score: {total_score}/100. "
+        f"{'Milestone marked as passed.' if passed else 'Submission score does not meet the 70% proficiency threshold.'}"
     )
     if remediation_tips:
         feedback_text += f" Recommendations: {' '.join(remediation_tips)}"
     
-    # Trigger dynamic re-planning with verified mastery update
+    # Re-plan with the updated mastery
     new_plan = generate_learning_path(
         role=session.target_role or "Data Scientist",
         mastery=session.mastery,
