@@ -1577,7 +1577,7 @@ btnExport?.addEventListener("click", () => {
     
     md += `#### 📚 Recommended Real-World Courses:\n`;
     (node.courses || []).forEach(c => {
-      md += `  - **[${c.title}](${c.url})** (${c.platform}) — Match Score: ${Math.round(c.match_score * 100)}% (Rating: ${c.rating}★)\n`;
+      md += `  - **[${c.title}](${c.url})** (${c.platform}) — Match Score: ${Math.round(c.match_score * 100)}%${c.rating ? ` (Rating: ${c.rating}★)` : ""}\n`;
     });
     md += `\n`;
 

@@ -123,3 +123,17 @@ def test_consistent_answers_end_the_diagnostic_early(skill, correct, reason):
         asked += 1
     assert should_continue_diagnostic(mastery, asked) == (False, reason)
     assert 2 <= asked <= 3
+
+
+# --- Course catalogue ---
+def test_every_skill_gets_courses_on_that_skill():
+    courses = {c["id"]: c for c in retrieval._courses}
+    for skill in retrieval._skill_order:
+        for level in ("beginner", "intermediate", "advanced"):
+            for rec in retrieval.recommend_courses_for_skill(skill, skill, learner_experience=level, k=2):
+                assert skill in courses[rec["id"]]["skills"], f"{skill} got {rec['title']}"
+
+
+def test_catalogue_and_embeddings_match():
+    courses = retrieval._courses
+    assert len(retrieval._course_emb) == len(courses) == len({c["url"] for c in courses})

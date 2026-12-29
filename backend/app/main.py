@@ -684,7 +684,8 @@ def export_roadmap_markdown(user_id: str):
         md_lines.append(f"- **Description:** {node['description']}")
         md_lines.append("- **Recommended Courses:**")
         for c in node.get("courses", []):
-            md_lines.append(f"  * [{c['title']}]({c['url']}) ({c['platform']}, {c['level']}, Rating: {c['rating']}/5.0)")
+            rating = f", Rating: {c['rating']}/5.0" if c["rating"] else ""
+            md_lines.append(f"  * [{c['title']}]({c['url']}) ({c['platform']}, {c['level']}{rating})")
         project = node.get("project", {})
         md_lines.append(f"- **Hands-On Capstone Project:** {project.get('title', 'N/A')} (~{project.get('estimated_hours', 8)} hrs)")
         md_lines.append(f"  * *Objective:* {project.get('objective', '')}")
