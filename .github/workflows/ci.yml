@@ -26,7 +26,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Pytest Suite (54 Tests)
+      - name: Run Pytest Suite
         run: |
           python -m pytest tests/ -v
 

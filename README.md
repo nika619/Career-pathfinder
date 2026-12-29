@@ -8,7 +8,7 @@
 [![CI Pipeline](https://github.com/nika619/Career-pathfinder-nika619/actions/workflows/ci.yml/badge.svg)](https://github.com/nika619/Career-pathfinder-nika619/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.14-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.141.1-009688.svg)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/Tests-54%2F54%20Passing%20(100%25)-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-84%2F84%20Passing%20(100%25)-brightgreen.svg)](tests/)
 [![DAG Invariant](https://img.shields.io/badge/Prerequisite%20Violations-0.00%25%20(1k%20Learners)-gold.svg)](benchmarks/)
 [![O*NET Grounded](https://img.shields.io/badge/Taxonomy-O*NET%20Weighted-orange.svg)](backend/data/role_skills.json)
 [![Security](https://img.shields.io/badge/Security-OWASP%20Hardened-purple.svg)](tests/test_security.py)
@@ -46,7 +46,7 @@ Career PathFinder hard-fences the LLM away from curriculum compilation. Instead,
 | Dimension | Naive LLM Roadmaps (Chatbots) | 🧭 Career PathFinder Engine |
 | :--- | :--- | :--- |
 | **Course Grounding** | Hallucinates fictional course names & dead links | **105 Curated Real Courses** (Coursera, edX, Udemy, Harvard, etc.) |
-| **Prerequisite Guarantee** | High inversion rate (schedules advanced topics first) | **Strict DAG Topological Sort — 0.00% Violations** across 1,000 tested learners |
+| **Prerequisite Guarantee** | High inversion rate (schedules advanced topics first) | **Strict DAG Topological Sort — 0 Violations** across 1,000 tested learners |
 | **Competency Assessment**| Subjective 1–5 self-rating (unreliable) | **Adaptive Bayesian Knowledge Tracing (BKT)** measuring actual probability of mastery |
 | **Skill Valuation** | Arbitrary or generic keyword lists | **U.S. Dept of Labor O\*NET** importance weights ($I \in [0, 1]$) |
 | **Explainability** | Opaque black-box generation | **Glass-Box Mathematical Rationale Trace** for every single milestone node |
@@ -70,7 +70,7 @@ flowchart TD
         direction LR
         A1["/api/goal\nGoal Parser"]
         A2["/api/diagnostic/*\nBKT Engine"]
-        A3["/api/roadmap/generate\nDAG Compiler"]
+        A3["/api/plan\nDAG Compiler"]
         A4["/api/milestone/evaluate\nRubric + Re-planner"]
         A5["/api/chat\nFenced Coach"]
         A6["/api/graph · /api/export\nTopology · Syllabus"]
@@ -96,7 +96,7 @@ flowchart TD
 
     subgraph INFRA_POWER["☁️  INFRASTRUCTURE_POWER — External Compute (Optional)"]
         direction LR
-        I1["Gemini 1.5 Flash — Google AI\nFenced: goal parsing · trace phrasing · grounded Q&A\nassistant.py · BYOK"]
+        I1["Gemini Flash-Lite — Google AI\nFenced: goal parsing · trace phrasing · grounded Q&A\nassistant.py · BYOK"]
         I2["Deterministic Fallback\nFull engine operates without API key\nZero-dependency mode"]
     end
 
@@ -148,7 +148,7 @@ $$\text{If Incorrect: } P(L_t \mid \text{Obs} = 0) = \frac{P(L_{t-1}) \cdot P(S)
 
 $$\text{Transition Step: } P(L_{t+1}) = P(L_t \mid \text{Obs}) + (1 - P(L_t \mid \text{Obs})) \cdot P(T)$$
 
-* **Adaptive Early Termination**: The diagnostic dynamically stops querying as soon as the posterior reaches high certainty ($P(L_t) \ge 0.85$ or $P(L_t) \le 0.15$), reducing questionnaire fatigue from 15+ static questions to **2–4 targeted items**.
+* **Adaptive Early Termination**: The diagnostic dynamically stops querying as soon as the posterior reaches high certainty ($P(L_t) \ge 0.85$ or $P(L_t) \le 0.15$), so each skill takes **2–4 targeted items**. Quiz answers only measure: the $P(T)$ learning step is left out of the diagnostic.
 
 ![Adaptive BKT Diagnostic with Real-Time Posterior Updates](docs/assets/diagnostic_bkt.png)
 
@@ -158,6 +158,8 @@ $$\text{Transition Step: } P(L_{t+1}) = P(L_t \mid \text{Obs}) + (1 - P(L_t \mid
 Course matching uses precomputed **384-dimensional dense semantic embeddings** (`all-MiniLM-L6-v2`) across all 105 courses and 53 skills. At query time, the system evaluates cosine similarity against candidate courses and blends it with pedagogical metadata:
 
 $$\text{MRS}(c) = 0.45 \cdot \text{Sim}_{\cos}(\mathbf{v}_{\text{skill}}, \mathbf{v}_{\text{course}}) + 0.20 \cdot \text{LevelFit}(c) + 0.20 \cdot \text{RatingNorm}(c) + 0.15 \cdot \text{FormatFit}(c)$$
+
+Courses tagged for the skill are ranked first; similar ones only fill gaps. A course without a published rating counts as an average one.
 
 * **Zero-GPU & Zero-Torch Runtime**: Embeddings are pre-generated offline and stored in compact `.npy` files. The runtime utilizes pure NumPy vector math for sub-millisecond lookups.
 * **Graceful Lexical Fallback**: If a skill lacks embeddings or is dynamically synthesized in open-world mode, the system automatically cascades to a scikit-learn **TF-IDF + Cosine** lexical retriever.
@@ -171,7 +173,7 @@ Every milestone generated on the roadmap includes a **Glass-Box Reasoning Trace*
 3. The **mathematical proof** that all DAG prerequisites are satisfied.
 4. The exact **semantic relevance breakdown** for the recommended course.
 
-When a learner completes an outcome-based capstone project, the system evaluates their rubric and triggers **live DAG re-planning**, dynamically pruning mastered skills and recalculating downstream paths.
+When a learner completes an outcome-based capstone project, the system scores their self-assessment against a rubric (it does not read the repository) and triggers **live DAG re-planning**, dynamically pruning mastered skills and recalculating downstream paths.
 
 ![Generated Adaptive Roadmap with Glass-Box Trace Inspector](docs/assets/roadmap_view.png)
 
@@ -179,26 +181,26 @@ When a learner completes an outcome-based capstone project, the system evaluates
 
 ## 📊 Empirical Benchmarks & Quantitative Validation
 
-We validated Career PathFinder using both a **54-test automated test suite** and a **1,000-learner Monte Carlo simulation**:
+We validated Career PathFinder using both a **84-test automated test suite** and a **1,000-learner Monte Carlo simulation**:
 
 ```
 ======================================================================
   [CAREER PATHFINDER] -- EMPIRICAL BENCHMARK RESULTS
 ======================================================================
   Total Synthetic Learners Tested:     1,000
-  Automated Pytest Suite:              54 / 54 Passed (100.0%)
+  Automated Pytest Suite:              84 / 84 Passed (100.0%)
   Live System Integration Tests:       20 / 20 Passed (100.0%)
-  Prerequisite Violation Rate:         0.0000% (Zero violations)
-  Average Execution Latency:           ~0.83 ms / learner
-  Average Curriculum Hours Saved:      15.4 hours / learner (vs static)
-  Multi-Factor Course Match Score:     0.881 / 1.000
+  Prerequisite Violations:             0 across all learners
+  Average Execution Latency:           ~1 ms / learner (varies by machine)
+  Average Curriculum Hours Saved:      14.8 hours / learner (vs static)
+  Multi-Factor Course Match Score:     0.895 / 1.000
 ======================================================================
 ```
 
 ### Reproduce Tests & Benchmarks Locally
 
 ```bash
-# Run the 54-test suite (covers core math, DAG integrity, BKT, security, and open-world synthesis)
+# Run the 84-test suite (covers core math, DAG integrity, BKT, security, and open-world synthesis)
 python -m pytest tests/ -v
 
 # Run the live HTTP integration suite (20 automated end-to-end endpoint tests)
@@ -215,7 +217,7 @@ python benchmarks/run_benchmark.py
 The application is hardened according to OWASP Top 10 standards:
 - **OWASP Security Headers**: Injected via custom ASGI middleware (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, Strict `Content-Security-Policy`).
 - **Input Sanitization & Injection Defense**: Regex validation on `user_id` preventing path traversal; prompt-injection delimiters and XML tags neutralized before LLM consumption.
-- **In-Memory Rate Limiting**: Token-bucket rate limiter guarding conversational endpoints against abuse.
+- **In-Memory Rate Limiting**: Sliding-window limits per client, plus a shared limit per category that holds even if a caller forges its address.
 - **API Key Header Override**: Evaluators can provide temporary session API keys via the UI or `X-Gemini-API-Key` HTTP header without mutating server environments.
 
 ---
@@ -225,10 +227,10 @@ The application is hardened according to OWASP Top 10 standards:
 | Endpoint | Method | Description |
 | :--- | :---: | :--- |
 | `/api/goal` | `POST` | Parses natural language career goals and maps to O\*NET target profiles. |
-| `/api/diagnostic/start` | `POST` | Initializes an adaptive BKT diagnostic session for unverified skills. |
+| `/api/diagnostic/next` | `POST` | Returns the next adaptive question for a skill, or stops when the estimate is confident. |
 | `/api/diagnostic/answer` | `POST` | Evaluates response, updates BKT posterior $P(L)$, and computes early stopping. |
-| `/api/roadmap/generate` | `POST` | Compiles topologically sorted roadmap via Kahn's DAG sort + dense retrieval. |
-| `/api/milestone/evaluate` | `POST` | Scores capstone project rubric and triggers dynamic DAG re-planning. |
+| `/api/plan` | `POST` | Compiles topologically sorted roadmap via Kahn's DAG sort + dense retrieval. |
+| `/api/milestone/evaluate` | `POST` | Scores the learner's capstone self-assessment and triggers dynamic DAG re-planning. |
 | `/api/chat` | `POST` | Fenced LLM career coach grounded strictly to active DAG session state. |
 | `/api/graph` | `GET` | Returns full 53-node / 61-edge DAG topology, clusters, and role metadata. |
 | `/api/export/markdown` | `GET` | Exports complete personalized learning path as a Markdown syllabus. |
@@ -240,8 +242,8 @@ The application is hardened according to OWASP Top 10 standards:
 
 ### 1. Clone & Setup Environment
 ```bash
-git clone https://github.com/nika619/Career-pathfinder-nika619.git
-cd Career-pathfinder-nika619
+git clone https://github.com/nika619/Career-pathfinder.git
+cd Career-pathfinder
 
 # Create virtual environment
 python -m venv .venv
@@ -287,7 +289,7 @@ career-pathfinder/
 │   ├── data/
 │   │   ├── skill_graph.json     # Prerequisite DAG definition (53 nodes, 61 edges)
 │   │   ├── role_skills.json     # O*NET labor-market importance weights for 6 roles
-│   │   ├── courses.json         # 105 curated real-world courses with verified metadata
+│   │   ├── courses.json         # 105 curated real-world courses (links checked 29 Dec 2026)
 │   │   ├── item_bank.json       # 139 diagnostic questions mapped to DAG competencies
 │   │   ├── course_emb.npy       # Precomputed dense embeddings for 105 courses
 │   │   ├── skill_emb.npy        # Precomputed dense embeddings for 53 skills

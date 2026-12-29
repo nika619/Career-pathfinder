@@ -15,7 +15,7 @@ networkx==3.6.1
 scikit-learn==1.8.0
 
 # --- AI: Gemini for parse / explain / answer (fenced; deterministic fallback if absent) ---
-google-generativeai==0.8.3
+google-genai==3.12.0
 
 # --- Config ---
 python-dotenv==1.2.2

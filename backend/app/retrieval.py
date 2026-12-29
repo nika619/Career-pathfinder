@@ -37,7 +37,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
-with open(DATA_DIR / "courses.json", "r") as f:
+with open(DATA_DIR / "courses.json", "r", encoding="utf-8") as f:
     _courses: list[dict[str, Any]] = json.load(f)
 
 # Hands-on Project Bank keyed by Skill ID
@@ -475,8 +475,9 @@ def recommend_courses_for_skill(
         if skill_id in course.get("skills", []):
             sim = min(1.0, sim + 0.35)
             
-        # Rating normalized (assuming 3.0-5.0 scale -> 0.0 to 1.0)
-        rating_score = max(0.0, (course.get("rating", 4.5) - 3.5) / 1.5)
+        # Rating normalized (3.5-5.0 -> 0.0 to 1.0); no published rating counts as an average 4.5
+        rating = course.get("rating")
+        rating_score = max(0.0, ((4.5 if rating is None else rating) - 3.5) / 1.5)
         
         # Level fit & format fit
         level_fit = calculate_level_fit(course.get("level", "intermediate"), learner_experience)
@@ -498,7 +499,7 @@ def recommend_courses_for_skill(
             "platform": course["platform"],
             "url": course["url"],
             "level": course["level"],
-            "rating": course.get("rating", 4.5),
+            "rating": rating,
             "match_score": composite_score,
             "retrieval_mode": retrieval_mode,
             "score_breakdown": {
@@ -509,9 +510,11 @@ def recommend_courses_for_skill(
             }
         })
 
-    # Sort descending by composite recommendation score
-    ranked = sorted(candidates, key=lambda x: x["match_score"], reverse=True)
-    result = ranked[:k]
+    # Courses tagged for this skill come first; similar ones only fill the gaps, so a
+    # good rating cannot lift an off-topic course above an on-topic one.
+    tagged = {c["id"] for c in _courses if skill_id in c.get("skills", [])}
+    ranked = sorted(candidates, key=lambda x: (x["id"] in tagged, x["match_score"]), reverse=True)
+    result = sorted(ranked[:k], key=lambda x: x["match_score"], reverse=True)
     _rec_cache[cache_key] = result
     return result
 

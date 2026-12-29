@@ -35,7 +35,7 @@ def main() -> None:
     model = SentenceTransformer(MODEL_NAME)
 
     # ---- 1. Course corpus embeddings (row order == courses.json order) ----
-    courses = json.load(open(DATA_DIR / "courses.json"))
+    courses = json.load(open(DATA_DIR / "courses.json", encoding="utf-8"))
     course_texts = [
         f"{c['title']}. {c['description']} Skills: {' '.join(c.get('skills', []))}"
         for c in courses
@@ -44,7 +44,7 @@ def main() -> None:
     np.save(DATA_DIR / "course_emb.npy", course_emb)
 
     # ---- 2. Per-skill query embeddings (every DAG node) ----
-    graph = json.load(open(DATA_DIR / "skill_graph.json"))
+    graph = json.load(open(DATA_DIR / "skill_graph.json", encoding="utf-8"))
     skill_ids = list(graph["nodes"].keys())
     skill_texts = [
         f"{meta.get('name', sid)}. {meta.get('description', '')}"

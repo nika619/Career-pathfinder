@@ -30,7 +30,8 @@ from backend.app.diagnostic import bkt_update
 from backend.app.planner import generate_learning_path
 from backend.app.retrieval import recommend_courses_for_skill
 
-def run_monte_carlo_benchmark(num_learners: int = 1000) -> dict[str, Any]:
+def run_monte_carlo_benchmark(num_learners: int = 1000, seed: int = 2026) -> dict[str, Any]:
+    random.seed(seed)  # same learners every run, so the published numbers can be reproduced
     print("=" * 75)
     print("  [CAREER PATHFINDER] -- MONTE CARLO SCIENTIFIC EVALUATION BENCHMARK")
     print(f"  Simulating N = {num_learners} synthetic learner profiles across 6 career roles...")
@@ -108,7 +109,7 @@ def run_monte_carlo_benchmark(num_learners: int = 1000) -> dict[str, Any]:
         steps = 0
         while p_bkt < 0.80 and steps < 10:
             steps += 1
-            p_bkt = bkt_update(p_bkt, is_correct=True, skill_id="statistics")
+            p_bkt = bkt_update(p_bkt, is_correct=True, skill_id="statistics", learning=False)
         bkt_convergence_steps.append(steps)
 
         # 4. Sample Multi-Factor Recommendation Scores
@@ -129,7 +130,7 @@ def run_monte_carlo_benchmark(num_learners: int = 1000) -> dict[str, Any]:
     print("-" * 75)
     print(f"  Total Learners Simulated:          {num_learners:,}")
     print(f"  Simulation Execution Time:         {total_time:.2f}s ({avg_latency_ms:.2f} ms/learner)")
-    print(f"  Prerequisite Violation Rate:       {prereq_violations / num_learners:.4f}% ({prereq_violations} violations)")
+    print(f"  Prerequisite Violations:           {prereq_violations} across all learners")
     print(f"  Curriculum Compression Ratio:      {compression_ratio:.2f}% time saved vs static roadmaps")
     print(f"  Average Hours Saved / Learner:     {hours_saved_per_learner:.1f} hours")
     print(f"  Average Adaptive Path Length:      {statistics.mean(path_lengths):.1f} milestones")

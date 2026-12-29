@@ -57,7 +57,13 @@ app = FastAPI(
 # ----------------- Rate Limiting System -----------------
 
 class InMemoryRateLimiter:
-    """Sliding-window token bucket rate limiter to prevent DoS and LLM quota exhaustion."""
+    """Sliding-window rate limiter: one limit per client, plus one per category for everybody.
+
+    X-Forwarded-For can be forged, so a caller can look like many clients. The shared limit
+    still holds then, which is what protects the Gemini quota.
+    """
+    SHARED_LIMIT_FACTOR = 10
+
     def __init__(self):
         self.requests: dict[str, list[float]] = defaultdict(list)
         self.max_requests_per_minute = {
@@ -74,28 +80,32 @@ class InMemoryRateLimiter:
         now = time.time()
         window = 60.0
         limit = self.max_requests_per_minute.get(category, 120)
-        
-        # Prune older than 1 minute
-        self.requests[client_id] = [t for t in self.requests[client_id] if now - t < window]
-        
-        if len(self.requests[client_id]) >= limit:
-            retry_after = int(window - (now - self.requests[client_id][0])) + 1
-            return False, max(1, retry_after)
-            
-        self.requests[client_id].append(now)
+        buckets = ((client_id, limit), (f"*:{category}", limit * self.SHARED_LIMIT_FACTOR))
+
+        for bucket, bucket_limit in buckets:
+            # Prune older than 1 minute
+            self.requests[bucket] = [t for t in self.requests[bucket] if now - t < window]
+            if len(self.requests[bucket]) >= bucket_limit:
+                return False, max(1, int(window - (now - self.requests[bucket][0])) + 1)
+
+        for bucket, _ in buckets:
+            self.requests[bucket].append(now)
         return True, 0
 
 rate_limiter = InMemoryRateLimiter()
 
 
 def check_rate_limit(request: Request, category: str = "general"):
-    client_ip = request.headers.get("X-Forwarded-For", request.client.host if request.client else "127.0.0.1").split(",")[0].strip()
+    peer = request.client.host if request.client else "127.0.0.1"
+    forwarded = request.headers.get("X-Forwarded-For")
     is_test_override = request.headers.get("X-Test-Rate-Limit") == "1" or os.getenv("ENABLE_LOCALHOST_RATE_LIMIT", "0") == "1"
 
-    # Allow localhost / automated tests unless explicitly testing rate limits
-    if client_ip in ("127.0.0.1", "localhost", "testclient") and not is_test_override:
+    # Local development and automated tests connect directly. Judge that by the real connection,
+    # never by a header the caller controls.
+    if not forwarded and peer in ("127.0.0.1", "localhost", "testclient") and not is_test_override:
         return
 
+    client_ip = forwarded.split(",")[0].strip() if forwarded else peer
     allowed, retry_after = rate_limiter.is_allowed(f"{client_ip}:{category}", category)
     if not allowed:
         raise HTTPException(
@@ -269,8 +279,8 @@ class SpeechRequest(BaseSanitizedModel):
 
 class MilestoneEvaluateRequest(BaseSanitizedModel):
     skill_id: str = Field(..., min_length=1, max_length=64)
-    github_url: Optional[str] = Field("https://github.com/learner/capstone-submission", max_length=300)
-    deliverables_notes: Optional[str] = Field("Completed all project requirements, implemented unit tests and modular architecture.", max_length=2000)
+    github_url: Optional[str] = Field("", max_length=300)
+    deliverables_notes: Optional[str] = Field("", max_length=2000)
     completed_checklist: Optional[list[str]] = []
 
     @field_validator("deliverables_notes")
@@ -396,7 +406,10 @@ def diagnostic_next(req: DiagnosticNextRequest, request: Request):
             "stop_reason": stop_reason,
             "measured_mastery": round(mastery, 3),
             "bkt_parameters": bkt_params,
-            "message": "Diagnostic complete (confident estimate reached)"
+            "message": (
+                "Diagnostic complete (question limit reached)" if stop_reason == "max_questions"
+                else "Diagnostic complete (confident estimate reached)"
+            )
         }
 
     item = get_next_diagnostic_question(req.skill_id, asked, current_mastery=mastery)
@@ -424,7 +437,7 @@ def diagnostic_answer(req: DiagnosticAnswerRequest, request: Request):
     check_rate_limit(request, category="general")
     is_correct, correct_ans = verify_answer(req.skill_id, req.question_text, req.selected_option)
     current_mastery = store.get_mastery(req.user_id).get(req.skill_id, 0.20)
-    updated_mastery = bkt_update(current_mastery, is_correct, req.skill_id)
+    updated_mastery = bkt_update(current_mastery, is_correct, req.skill_id, learning=False)
     store.set_skill_mastery(req.user_id, req.skill_id, updated_mastery)
     
     return {
@@ -475,7 +488,7 @@ def evaluate_capstone(req: MilestoneEvaluateRequest, request: Request):
     is_valid_repo = bool(re.match(r"^https?://(github\.com|gitlab\.com|bitbucket\.org)/[\w\-\.]+/\S+", url))
     score_repo = 25 if is_valid_repo else (15 if ("github.com" in url or "gitlab.com" in url) else 5)
     
-    score_checklist = min(25, len(checklist) * 8) if checklist else 20
+    score_checklist = min(25, len(checklist) * 8)
     
     total_score = score_architecture + score_tests + score_repo + score_checklist
     passed = total_score >= 70
@@ -496,13 +509,13 @@ def evaluate_capstone(req: MilestoneEvaluateRequest, request: Request):
         remediation_tips.append("Complete and check off all milestone deliverables.")
         
     feedback_text = (
-        f"Automated evaluation score: {total_score}/100. "
-        f"{'Verified competency mastery awarded for this milestone.' if passed else 'Submission score does not meet the 70% proficiency threshold.'}"
+        f"Self-assessment score: {total_score}/100. "
+        f"{'Milestone marked as passed.' if passed else 'Submission score does not meet the 70% proficiency threshold.'}"
     )
     if remediation_tips:
         feedback_text += f" Recommendations: {' '.join(remediation_tips)}"
     
-    # Trigger dynamic re-planning with verified mastery update
+    # Re-plan with the updated mastery
     new_plan = generate_learning_path(
         role=session.target_role or "Data Scientist",
         mastery=session.mastery,
@@ -671,7 +684,8 @@ def export_roadmap_markdown(user_id: str):
         md_lines.append(f"- **Description:** {node['description']}")
         md_lines.append("- **Recommended Courses:**")
         for c in node.get("courses", []):
-            md_lines.append(f"  * [{c['title']}]({c['url']}) ({c['platform']}, {c['level']}, Rating: {c['rating']}/5.0)")
+            rating = f", Rating: {c['rating']}/5.0" if c["rating"] else ""
+            md_lines.append(f"  * [{c['title']}]({c['url']}) ({c['platform']}, {c['level']}{rating})")
         project = node.get("project", {})
         md_lines.append(f"- **Hands-On Capstone Project:** {project.get('title', 'N/A')} (~{project.get('estimated_hours', 8)} hrs)")
         md_lines.append(f"  * *Objective:* {project.get('objective', '')}")

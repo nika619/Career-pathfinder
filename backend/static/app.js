@@ -418,7 +418,7 @@ function renderDashboard(plan) {
       <div class="node-footer">
         <div class="footer-meta">
           <span class="muted font-12">Milestone Assessment: ${node.milestone.pass_criteria}</span>
-          ${node.status === 'passed' ? '<span class="chip on" style="margin-left: 8px;">✓ Verified Competency</span>' : ''}
+          ${node.status === 'passed' ? '<span class="chip on" style="margin-left: 8px;">✓ Passed</span>' : ''}
         </div>
         <div class="node-btn-group">
           <button class="btn-pass" data-action="submit-capstone" data-skill="${node.skill}" onclick="openCapstoneEvaluator('${node.skill}')">⚡ Submit Capstone & Evaluate</button>
@@ -583,7 +583,7 @@ window.openCapstoneEvaluator = function(skillId, skillName) {
       const item = document.createElement("label");
       item.className = "checklist-item";
       item.innerHTML = `
-        <input type="checkbox" checked value="${escapeHtml(d)}" class="capstone-chk">
+        <input type="checkbox" value="${escapeHtml(d)}" class="capstone-chk">
         <span>${escapeHtml(d)}</span>
       `;
       checklistContainer.appendChild(item);
@@ -596,7 +596,7 @@ window.openCapstoneEvaluator = function(skillId, skillName) {
   
   const submitBtn = document.getElementById("btn-submit-capstone-action");
   if (submitBtn) {
-    submitBtn.innerHTML = `<span>⚡ Run AI Rubric Evaluation</span>`;
+    submitBtn.innerHTML = `<span>⚡ Check Against Rubric</span>`;
     submitBtn.disabled = false;
   }
 
@@ -616,7 +616,7 @@ window.submitCapstoneEvaluation = async function() {
   const notes = document.getElementById("capstone-notes").value.trim();
   const completedChecklist = Array.from(document.querySelectorAll(".capstone-chk:checked")).map(c => c.value);
 
-  submitBtn.innerHTML = `<span>⏳ Evaluating Against Industry Rubric...</span>`;
+  submitBtn.innerHTML = `<span>⏳ Checking Against Rubric...</span>`;
   submitBtn.disabled = true;
 
   try {
@@ -626,8 +626,8 @@ window.submitCapstoneEvaluation = async function() {
       body: JSON.stringify({
         user_id: state.userId,
         skill_id: activeEvaluatingSkill,
-        github_url: repoUrl || "https://github.com/learner/capstone-submission",
-        deliverables_notes: notes || "Modular architecture with automated pytest coverage.",
+        github_url: repoUrl,
+        deliverables_notes: notes,
         completed_checklist: completedChecklist
       })
     });
@@ -647,14 +647,14 @@ window.submitCapstoneEvaluation = async function() {
     if (result.passed) {
       resultCard.className = "eval-result-card";
       badge.className = "chip on";
-      badge.innerText = "✓ Verified Mastery Awarded";
-      submitBtn.innerHTML = `<span>✓ Competency Verified!</span>`;
+      badge.innerText = "✓ Self-Assessment Passed";
+      submitBtn.innerHTML = `<span>✓ Milestone Passed!</span>`;
       
       // Update plan state
       state.activePlan = result.new_plan;
       renderDashboard(result.new_plan);
 
-      addBotChatMessage(`🎉 **Capstone Passed!** (${result.rubric_score}/100) Verified mastery awarded for **${activeEvaluatingSkill}**. Downstream roadmap recalibrated!`);
+      addBotChatMessage(`🎉 **Capstone Passed!** (${result.rubric_score}/100) Milestone passed for **${activeEvaluatingSkill}**. Downstream roadmap recalibrated!`);
 
       // Auto close after 1.5s
       setTimeout(() => {
@@ -677,7 +677,7 @@ window.submitCapstoneEvaluation = async function() {
   } catch (err) {
     console.error("Evaluation error:", err);
     showToast("Self-assessment couldn't run — check the backend connection.", "error");
-    submitBtn.innerHTML = `<span>⚡ Run AI Rubric Evaluation</span>`;
+    submitBtn.innerHTML = `<span>⚡ Check Against Rubric</span>`;
     submitBtn.disabled = false;
   }
 };
@@ -1577,7 +1577,7 @@ btnExport?.addEventListener("click", () => {
     
     md += `#### 📚 Recommended Real-World Courses:\n`;
     (node.courses || []).forEach(c => {
-      md += `  - **[${c.title}](${c.url})** (${c.platform}) — Match Score: ${Math.round(c.match_score * 100)}% (Rating: ${c.rating}★)\n`;
+      md += `  - **[${c.title}](${c.url})** (${c.platform}) — Match Score: ${Math.round(c.match_score * 100)}%${c.rating ? ` (Rating: ${c.rating}★)` : ""}\n`;
     });
     md += `\n`;
 

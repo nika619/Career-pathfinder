@@ -33,7 +33,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 with open(DATA_DIR / "item_bank.json", "r") as f:
     _item_bank: dict[str, list[dict[str, Any]]] = json.load(f)
 
-# Calibrated BKT parameters per difficulty tier
+# BKT parameters per difficulty tier, set by hand (not fitted to learner data)
 BKT_PARAMS = {
     "default": {"p_init": 0.20, "p_transit": 0.15, "p_slip": 0.10, "p_guess": 0.20},
     "foundational": {"p_init": 0.30, "p_transit": 0.20, "p_slip": 0.08, "p_guess": 0.25},
@@ -54,13 +54,16 @@ def get_bkt_params(skill_id: str) -> dict[str, float]:
     return BKT_PARAMS["default"]
 
 
-def bkt_update(p_known: float, is_correct: bool, skill_id: str = "default") -> float:
+def bkt_update(p_known: float, is_correct: bool, skill_id: str = "default", learning: bool = True) -> float:
     """Compute exact Bayesian Knowledge Tracing posterior mastery probability.
 
     Args:
         p_known: Prior probability of mastery (0.0 to 1.0)
         is_correct: Whether the learner answered correctly
         skill_id: Skill identifier to select tuned parameters
+        learning: Add the chance that the learner picked the skill up on this step. False for the
+            diagnostic: a quiz question measures and teaches nothing, and the added chance kept
+            the estimate too high to ever stop early on "does not know this".
 
     Returns:
         Updated mastery probability p(L_{t+1}) in range [0.0, 1.0]
@@ -83,7 +86,7 @@ def bkt_update(p_known: float, is_correct: bool, skill_id: str = "default") -> f
     posterior = numerator / denominator if denominator > 0 else p_k
 
     # Incorporate transition probability (learning opportunity)
-    p_next = posterior + (1.0 - posterior) * p_transit
+    p_next = posterior + (1.0 - posterior) * p_transit if learning else posterior
     return round(float(max(0.0, min(1.0, p_next))), 3)
 
 

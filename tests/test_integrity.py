@@ -282,3 +282,10 @@ def test_full_closed_loop_journey_generation_all_6_roles():
         assert "trace" in first_node
         assert len(first_node["courses"]) > 0
         assert "title" in first_node["project"]
+
+
+def test_empty_capstone_submission_does_not_pass():
+    """Submitting nothing must not raise mastery."""
+    res = client.post("/api/milestone/evaluate", json={"user_id": "empty_capstone_user", "skill_id": "python_basics"})
+    assert res.status_code == 200
+    assert res.json()["passed"] is False
