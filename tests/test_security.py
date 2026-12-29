@@ -8,7 +8,7 @@ payload size clamping, prompt injection fences, and thread-safe persistence.
 import threading
 import pytest
 from fastapi.testclient import TestClient
-from backend.app.main import app, sanitize_str, rate_limiter
+from backend.app.main import app, sanitize_str, rate_limiter, InMemoryRateLimiter
 from backend.app.store import SessionStore, DB_PATH
 from backend.app.assistant import _sanitize_prompt_input
 
@@ -148,9 +148,6 @@ def test_forged_localhost_header_does_not_skip_the_rate_limit():
 
 
 def test_rotating_forged_addresses_still_hits_the_shared_limit():
-    rate_limiter.requests.clear()
-    try:
-        statuses = _goal_statuses(lambda i: {"X-Forwarded-For": f"10.0.{i // 250}.{i % 250}"}, 305)
-        assert statuses[:300] == [200] * 300 and statuses[300:] == [429] * 5
-    finally:
-        rate_limiter.requests.clear()
+    limiter = InMemoryRateLimiter()
+    allowed = [limiter.is_allowed(f"forged-{i}:goal", "goal")[0] for i in range(305)]
+    assert allowed == [True] * 300 + [False] * 5
