@@ -19,7 +19,7 @@ Online learning platforms offer hundreds of thousands of courses, but learners a
 Career PathFinder is an **enterprise-grade, grounded, adaptive, and explainable AI SaaS engine** that:
 * **Measures real competency** using **Bayesian Knowledge Tracing (BKT)** rather than trusting self-reports.
 * **Quantifies the labor-market gap** weighted directly against the **U.S. Department of Labor O*NET occupational database**.
-* **Guarantees strict prerequisite ordering** using a **Directed Acyclic Graph (DAG)** and **Kahn's Topological Sort** ($0.00\%$ violation rate across 1,000 synthetic learners).
+* **Guarantees strict prerequisite ordering** using a **Directed Acyclic Graph (DAG)** and **Kahn's Topological Sort** (0 violations across 1,000 synthetic learners).
 * **Ranks real educational courses** using precomputed **MiniLM dense semantic embeddings** and a multi-factor recommendation score.
 * **Exposes a "Glass-Box" reasoning trace** for every milestone, proving why each step was selected.
 * **Re-plans dynamically in real time** when a learner completes or struggles with a capstone milestone.
@@ -43,7 +43,7 @@ flowchart TD
         direction LR
         A1["/api/goal\nGoal Parser"]
         A2["/api/diagnostic/*\nBKT Engine"]
-        A3["/api/roadmap/generate\nDAG Compiler"]
+        A3["/api/plan\nDAG Compiler"]
         A4["/api/milestone/evaluate\nRubric + Re-planner"]
         A5["/api/chat\nFenced Coach"]
         A6["/api/graph · /api/export\nTopology · Syllabus"]
@@ -69,7 +69,7 @@ flowchart TD
 
     subgraph INFRA_POWER["☁️  INFRASTRUCTURE_POWER — External Compute (Optional)"]
         direction LR
-        I1["Gemini 1.5 Flash — Google AI\nFenced: goal parsing · trace phrasing · grounded Q&A\nassistant.py · BYOK"]
+        I1["Gemini Flash-Lite — Google AI\nFenced: goal parsing · trace phrasing · grounded Q&A\nassistant.py · BYOK"]
         I2["Deterministic Fallback\nFull engine operates without API key\nZero-dependency mode"]
     end
 
@@ -95,7 +95,7 @@ flowchart TD
 * **Skill Taxonomy:** A strictly validated graph of **53 competency nodes** and **61 directed prerequisite edges**.
 * **Mathematical Guarantee:** Every target role induces a subgraph ordered using **Kahn's Algorithm** with a pedagogical tie-breaker:
   $$\text{Sort Key} = (\text{Difficulty Tier}, -\text{O*NET Importance}, \text{Node ID})$$
-* **Result:** Foundational, high-importance skills are scheduled first without ever violating upstream dependencies. Validated at **0.00% violation rate** over 1,000 Monte Carlo simulated learners.
+* **Result:** Foundational, high-importance skills are scheduled first without ever violating upstream dependencies. Validated at **0 violations** over 1,000 Monte Carlo simulated learners.
 
 ### 3.2 Cognitive Student Modeling: Bayesian Knowledge Tracing (BKT)
 Instead of asking learners to rate themselves on a 1–5 star scale, the engine runs an adaptive diagnostic powered by the **Corbett–Anderson Bayesian Knowledge Tracing** model:
@@ -136,7 +136,7 @@ The application has been hardened to enterprise web security standards:
 | Security Domain | Implementation Details |
 |---|---|
 | **OWASP Headers** | `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`. |
-| **Rate Limiting** | Sliding-window token bucket in-memory rate limiter per IP/category (chat: 30/min, goal: 30/min, evaluate: 20/min, general: 120/min) returning `429 Too Many Requests`. |
+| **Rate Limiting** | Sliding-window in-memory rate limiter per client and category (chat: 30/min, goal: 30/min, evaluate: 20/min, general: 120/min), plus a shared limit of 10 times that per category, returning `429 Too Many Requests`. |
 | **Input Sanitization** | `user_id` validated via strict regex `^[a-zA-Z0-9_\-\.]{1,64}$`. Free-text inputs sanitized with `html.escape` and length-clamped. |
 | **Prompt Injection Fencing** | User text interpolated into Gemini prompts is enclosed in `<learner_goal>` / `<learner_query>` tags with explicit system directives forbidding instruction override. |
 | **Payload Clamping** | HTTP request size ceiling (256 KB) returning `413 Payload Too Large`. |
@@ -148,7 +148,7 @@ The application has been hardened to enterprise web security standards:
 
 * **Backend:** FastAPI, Python 3.11+, Uvicorn, NetworkX, NumPy, Scikit-learn, SQLite (WAL mode), Pydantic v2.
 * **Frontend:** Vanilla HTML5 / Modern CSS (Custom Dark Editorial "Cartographer's Observatory" Design System), Three.js WebGL Particle Scene, SVG Interactive DAG Explorer.
-* **LLM Layer:** Google Gemini 1.5 Flash (Fenced with zero-crash deterministic fallback).
+* **LLM Layer:** Google Gemini Flash-Lite (Fenced with zero-crash deterministic fallback).
 
 ```
 career-pathfinder/
@@ -205,7 +205,7 @@ career-pathfinder/
 | `/api/diagnostic/next` | `POST` | Serve adaptive BKT question | `{"user_id": "...", "skill_id": "..."}` $\rightarrow$ Question + BKT priors. |
 | `/api/diagnostic/answer`| `POST`| Submit answer & update BKT | `{"user_id": "...", "selected_option": "..."}` $\rightarrow$ New mastery + $\Delta$. |
 | `/api/plan` | `POST` | Generate full roadmap | Returns ordered milestones, courses, projects & glass-box traces. |
-| `/api/milestone/evaluate`| `POST`| Capstone 4-point rubric score | Evaluates architecture, unit tests, git repo, and checklist. |
+| `/api/milestone/evaluate`| `POST`| Capstone self-assessment score | Keyword and checklist rubric on what the learner declares; it does not read the repository. |
 | `/api/progress` | `POST` | Record pass/fail milestone | Triggers dynamic topological re-planning. |
 | `/api/explain` | `POST` | Glass-box node explanation | Returns mathematical rationale for node scheduling. |
 | `/api/chat` | `POST` | Grounded AI career coaching | Contextual conversational Q&A grounded in active roadmap data. |
@@ -220,12 +220,12 @@ career-pathfinder/
   [CAREER PATHFINDER] -- EMPIRICAL BENCHMARK RESULTS
 ======================================================================
   Total Synthetic Learners Tested:     1,000
-  Automated Pytest Suite:              54 / 54 Passed (100.0%)
+  Automated Pytest Suite:              84 / 84 Passed (100.0%)
   Live System Integration Tests:       20 / 20 Passed (100.0%)
-  Prerequisite Violation Rate:         0.0000% (Zero violations)
-  Average Execution Latency:           ~0.83 ms / learner
-  Average Curriculum Hours Saved:      15.4 hours / learner (vs static plans)
-  Multi-Factor Course Match Score:     0.881 / 1.000
+  Prerequisite Violations:             0 across all learners
+  Average Execution Latency:           ~1 ms / learner (varies by machine)
+  Average Curriculum Hours Saved:      14.8 hours / learner (vs static plans)
+  Multi-Factor Course Match Score:     0.895 / 1.000
 ======================================================================
 ```
 
